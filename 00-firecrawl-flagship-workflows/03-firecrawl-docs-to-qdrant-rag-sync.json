@@ -1,0 +1,146 @@
+{
+  "name": "Firecrawl Documentation Crawler to Qdrant RAG Vector Sync",
+  "nodes": [
+    {
+      "id": "b7b56112-5711-5370-a15e-a7676bebe427",
+      "name": "Architecture Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        80
+      ],
+      "parameters": {
+        "width": 980,
+        "height": 160,
+        "content": "## Firecrawl Documentation Crawler to Qdrant RAG Vector Sync\n**Author:** Muhammad Mubashar (pasha804)\nAutomates continuous documentation knowledge sync using Firecrawl /v1/crawl into Qdrant RAG collections."
+      }
+    },
+    {
+      "id": "2ac847de-1f16-5933-8899-c5c8cadd1027",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        300
+      ],
+      "parameters": {
+        "path": "03-firecrawl-docs-to-qdrant-rag-sync",
+        "httpMethod": "POST",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "1e398612-2e6b-551c-85b8-20c5d3103a76",
+      "name": "Firecrawl OSS (/v1/crawl)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FIRECRAWL_API_URL || 'http://localhost:3002' }}/v1/crawl",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.FIRECRAWL_API_KEY || 'fc-local-oss' }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"url\": \"={{ $json.docs_url || 'https://docs.n8n.io' }}\", \"limit\": 50, \"scrapeOptions\": {\"formats\": [\"markdown\"], \"onlyMainContent\": true}}",
+        "options": {
+          "timeout": 45000
+        }
+      }
+    },
+    {
+      "id": "ad4d6544-d220-5525-817b-57eb83deec90",
+      "name": "AI Reasoning & Synthesis",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [
+        760,
+        300
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "Chunk crawled Markdown into clean semantic sections with source URL metadata for vector embedding ingestion.\n\nExtracted Firecrawl Payload:\n={{ JSON.stringify($json.data || $json) }}"
+      }
+    },
+    {
+      "id": "213094f0-d940-5863-98ac-f15f85892530",
+      "name": "Upsert to Qdrant Vector Store",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        300
+      ],
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $env.QDRANT_URL || 'http://localhost:6333' }}/collections/docs/points"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Firecrawl OSS (/v1/crawl)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Firecrawl OSS (/v1/crawl)": {
+      "main": [
+        [
+          {
+            "node": "AI Reasoning & Synthesis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Reasoning & Synthesis": {
+      "main": [
+        [
+          {
+            "node": "Upsert to Qdrant Vector Store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "pasha-automation-suite"
+    },
+    {
+      "name": "firecrawl-oss"
+    },
+    {
+      "name": "flagship"
+    }
+  ]
+}

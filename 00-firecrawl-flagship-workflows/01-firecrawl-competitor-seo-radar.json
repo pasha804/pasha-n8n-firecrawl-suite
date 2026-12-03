@@ -1,0 +1,151 @@
+{
+  "name": "Firecrawl Competitor SEO & JSON-LD Radar",
+  "nodes": [
+    {
+      "id": "dc6b4ea6-8111-53b9-803e-86fbdfce0ba1",
+      "name": "Architecture Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        80
+      ],
+      "parameters": {
+        "width": 980,
+        "height": 160,
+        "content": "## Firecrawl Competitor SEO & JSON-LD Radar\n**Author:** Muhammad Mubashar (pasha804)\nReplaces fragile DOM parsers with Firecrawl OSS /v1/scrape + excludeTags for automated competitor SEO monitoring."
+      }
+    },
+    {
+      "id": "571108a2-5be3-50e2-8da2-3133d1d68d4d",
+      "name": "Schedule Trigger (Every 6h)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        200,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "01826bef-1a95-5272-9523-446b328e9664",
+      "name": "Firecrawl OSS (/v1/scrape)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FIRECRAWL_API_URL || 'http://localhost:3002' }}/v1/scrape",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.FIRECRAWL_API_KEY || 'fc-local-oss' }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"url\": \"={{ $json.competitor_url || 'https://example.com' }}\", \"formats\": [\"markdown\", \"links\"], \"onlyMainContent\": true, \"excludeTags\": [\"header\", \"footer\", \"nav\", \"aside\", \".ads\", \".cookie\", \".modal\", \"script\", \"style\", \"svg\"]}",
+        "options": {
+          "timeout": 45000
+        }
+      }
+    },
+    {
+      "id": "71d7df0b-7f4b-5370-876e-75313892f034",
+      "name": "AI Reasoning & Synthesis",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [
+        760,
+        300
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "Compare competitor H1/H2 hierarchy, schema markup, and focus keywords. Output an executive SEO gap brief.\n\nExtracted Firecrawl Payload:\n={{ JSON.stringify($json.data || $json) }}"
+      }
+    },
+    {
+      "id": "6ed9a0cb-98c6-5924-8ee8-0e566b6dd632",
+      "name": "Dispatch Telegram SEO Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        300
+      ],
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "={{ $json.text }}"
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger (Every 6h)": {
+      "main": [
+        [
+          {
+            "node": "Firecrawl OSS (/v1/scrape)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Firecrawl OSS (/v1/scrape)": {
+      "main": [
+        [
+          {
+            "node": "AI Reasoning & Synthesis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Reasoning & Synthesis": {
+      "main": [
+        [
+          {
+            "node": "Dispatch Telegram SEO Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "pasha-automation-suite"
+    },
+    {
+      "name": "firecrawl-oss"
+    },
+    {
+      "name": "flagship"
+    }
+  ]
+}

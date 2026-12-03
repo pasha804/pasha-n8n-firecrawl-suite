@@ -1,0 +1,151 @@
+{
+  "name": "Firecrawl Viral Gaming Trend Radar to ClipForge Webhook",
+  "nodes": [
+    {
+      "id": "a5a73706-1ece-54b6-93ac-76c85c570dc6",
+      "name": "Architecture Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        80
+      ],
+      "parameters": {
+        "width": 980,
+        "height": 160,
+        "content": "## Firecrawl Viral Gaming Trend Radar to ClipForge Webhook\n**Author:** Muhammad Mubashar (pasha804)\nBridges Firecrawl trend discovery directly into ClipForge AutoPublisher for autonomous viral clipping."
+      }
+    },
+    {
+      "id": "8f9c8800-e5e3-54d3-ac5b-2b3bdc81719f",
+      "name": "Schedule Trigger (Every 6h)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        200,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "31d6091d-f726-5bb3-9241-cb7c673566c1",
+      "name": "Firecrawl OSS (/v1/scrape)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FIRECRAWL_API_URL || 'http://localhost:3002' }}/v1/scrape",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.FIRECRAWL_API_KEY || 'fc-local-oss' }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"url\": \"https://www.youtube.com/gaming\", \"formats\": [\"markdown\", \"links\"], \"onlyMainContent\": true}",
+        "options": {
+          "timeout": 45000
+        }
+      }
+    },
+    {
+      "id": "5c85c38b-ecfe-5d59-a64b-2d8255992567",
+      "name": "AI Reasoning & Synthesis",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [
+        760,
+        300
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "Identify top viral livestream VOD URLs with high engagement momentum and format a ClipForge job payload.\n\nExtracted Firecrawl Payload:\n={{ JSON.stringify($json.data || $json) }}"
+      }
+    },
+    {
+      "id": "bf85bc69-9fa6-5fc5-9058-1628594c38e4",
+      "name": "Trigger ClipForge Render Pipeline",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CLIPFORGE_WEBHOOK_URL || 'http://localhost:8080/render' }}"
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger (Every 6h)": {
+      "main": [
+        [
+          {
+            "node": "Firecrawl OSS (/v1/scrape)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Firecrawl OSS (/v1/scrape)": {
+      "main": [
+        [
+          {
+            "node": "AI Reasoning & Synthesis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Reasoning & Synthesis": {
+      "main": [
+        [
+          {
+            "node": "Trigger ClipForge Render Pipeline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "pasha-automation-suite"
+    },
+    {
+      "name": "firecrawl-oss"
+    },
+    {
+      "name": "flagship"
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+# Unified Self-Hosted n8n + Firecrawl OSS Stack
+# Built by Muhammad Mubashar (https://github.com/pasha804)
+name: pasha-n8n-firecrawl-suite
+
+networks:
+  automation-net:
+    driver: bridge
+
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: pasha_n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_HOST=${N8N_HOST:-localhost}
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - GENERIC_TIMEZONE=${TIMEZONE:-Asia/Karachi}
+      - FIRECRAWL_API_URL=http://firecrawl-api:3002
+      - FIRECRAWL_API_KEY=${FIRECRAWL_API_KEY:-fc-local-oss}
+      - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:-}
+      - CLIPFORGE_WEBHOOK_URL=${CLIPFORGE_WEBHOOK_URL:-http://host.docker.internal:8080/render}
+    volumes:
+      - ../n8n_data:/home/node/.n8n
+    networks:
+      - automation-net
+    depends_on:
+      - firecrawl-api
+
+  redis:
+    image: redis:7-alpine
+    container_name: pasha_firecrawl_redis
+    restart: unless-stopped
+    networks:
+      - automation-net
+
+  playwright-service:
+    image: ghcr.io/firecrawl/playwright-service:latest
+    container_name: pasha_firecrawl_playwright
+    restart: unless-stopped
+    environment:
+      - PORT=3000
+      - MAX_CONCURRENT_PAGES=10
+    networks:
+      - automation-net
+
+  firecrawl-api:
+    image: ghcr.io/firecrawl/firecrawl:latest
+    container_name: pasha_firecrawl_api
+    restart: unless-stopped
+    ports:
+      - "3002:3002"
+    environment:
+      - PORT=3002
+      - HOST=0.0.0.0
+      - REDIS_URL=redis://redis:6379
+      - PLAYWRIGHT_MICROSERVICE_URL=http://playwright-service:3000/scrape
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - USE_DB_AUTHENTICATION=false
+    networks:
+      - automation-net
+    depends_on:
+      - redis
+      - playwright-service

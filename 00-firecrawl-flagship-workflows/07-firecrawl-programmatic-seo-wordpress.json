@@ -1,0 +1,147 @@
+{
+  "name": "Firecrawl SERP Research to Programmatic WordPress Drafts",
+  "nodes": [
+    {
+      "id": "11a003c4-e411-576c-912d-e83b8af12dab",
+      "name": "Architecture Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        80
+      ],
+      "parameters": {
+        "width": 980,
+        "height": 160,
+        "content": "## Firecrawl SERP Research to Programmatic WordPress Drafts\n**Author:** Muhammad Mubashar (pasha804)\nUses Firecrawl /v1/map to inspect topic clusters and automate structured WordPress SEO publishing."
+      }
+    },
+    {
+      "id": "e642a4ac-08f5-527d-b64e-3a59971dc2d2",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        300
+      ],
+      "parameters": {
+        "path": "07-firecrawl-programmatic-seo-wordpress",
+        "httpMethod": "POST",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "3a4373c0-5c65-575d-9542-f2849b879673",
+      "name": "Firecrawl OSS (/v1/map)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FIRECRAWL_API_URL || 'http://localhost:3002' }}/v1/map",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.FIRECRAWL_API_KEY || 'fc-local-oss' }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"url\": \"={{ $json.target_site }}\", \"search\": \"={{ $json.topic }}\"}",
+        "options": {
+          "timeout": 45000
+        }
+      }
+    },
+    {
+      "id": "8ed3c5e2-f119-5e52-aa9e-7fd8d5c6b9d3",
+      "name": "AI Reasoning & Synthesis",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [
+        760,
+        300
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "Generate an original, source-grounded SEO blog post outline, meta description, and JSON-LD FAQ block.\n\nExtracted Firecrawl Payload:\n={{ JSON.stringify($json.data || $json) }}"
+      }
+    },
+    {
+      "id": "b1bfb441-99c9-59a5-8ac5-5cae891abb1b",
+      "name": "Create WordPress Draft Post",
+      "type": "n8n-nodes-base.wordpress",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        300
+      ],
+      "parameters": {
+        "operation": "create",
+        "title": "={{ $json.topic }}",
+        "content": "={{ $json.text }}"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Firecrawl OSS (/v1/map)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Firecrawl OSS (/v1/map)": {
+      "main": [
+        [
+          {
+            "node": "AI Reasoning & Synthesis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Reasoning & Synthesis": {
+      "main": [
+        [
+          {
+            "node": "Create WordPress Draft Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "pasha-automation-suite"
+    },
+    {
+      "name": "firecrawl-oss"
+    },
+    {
+      "name": "flagship"
+    }
+  ]
+}

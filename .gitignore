@@ -1,0 +1,17 @@
+# Environments & Secrets
+.env
+*.secret
+n8n_data/
+postgres_data/
+redis_data/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# OS / Editor
+.DS_Store
+Thumbs.db

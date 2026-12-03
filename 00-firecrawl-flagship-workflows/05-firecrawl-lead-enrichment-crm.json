@@ -1,0 +1,146 @@
+{
+  "name": "Firecrawl B2B Company & Leadership Lead Enrichment CRM",
+  "nodes": [
+    {
+      "id": "aceaa4c3-7a51-5a8e-9ecd-2514da51a47b",
+      "name": "Architecture Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        80
+      ],
+      "parameters": {
+        "width": 980,
+        "height": 160,
+        "content": "## Firecrawl B2B Company & Leadership Lead Enrichment CRM\n**Author:** Muhammad Mubashar (pasha804)\nEnriches inbound leads using Firecrawl /v1/extract schema parsing and pushes directly to Notion CRM."
+      }
+    },
+    {
+      "id": "870df1e1-5c01-5de7-8366-93ab865ac575",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        300
+      ],
+      "parameters": {
+        "path": "05-firecrawl-lead-enrichment-crm",
+        "httpMethod": "POST",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "7e4cf751-8f24-5cf2-8885-ce22ff25b58e",
+      "name": "Firecrawl OSS (/v1/extract)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FIRECRAWL_API_URL || 'http://localhost:3002' }}/v1/extract",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.FIRECRAWL_API_KEY || 'fc-local-oss' }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"urls\": [\"={{ $json.company_website }}\"], \"prompt\": \"Extract company summary, pricing model, tech stack, and social links.\"}",
+        "options": {
+          "timeout": 45000
+        }
+      }
+    },
+    {
+      "id": "b318151b-3fc6-5223-9793-3904f2ec7294",
+      "name": "AI Reasoning & Synthesis",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [
+        760,
+        300
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "Synthesize an enriched B2B account dossier with personalized outreach angles.\n\nExtracted Firecrawl Payload:\n={{ JSON.stringify($json.data || $json) }}"
+      }
+    },
+    {
+      "id": "7d7c9ae0-5cc1-515e-bebe-f4509753742f",
+      "name": "Upsert Notion Lead CRM",
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        300
+      ],
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "create"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Firecrawl OSS (/v1/extract)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Firecrawl OSS (/v1/extract)": {
+      "main": [
+        [
+          {
+            "node": "AI Reasoning & Synthesis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Reasoning & Synthesis": {
+      "main": [
+        [
+          {
+            "node": "Upsert Notion Lead CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "pasha-automation-suite"
+    },
+    {
+      "name": "firecrawl-oss"
+    },
+    {
+      "name": "flagship"
+    }
+  ]
+}

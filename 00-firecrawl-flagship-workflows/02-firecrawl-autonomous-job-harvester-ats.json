@@ -1,0 +1,153 @@
+{
+  "name": "Firecrawl Autonomous Job Board Harvester & ATS Outreach",
+  "nodes": [
+    {
+      "id": "d15ebda5-0d48-5f24-8cec-f8a92ecad42a",
+      "name": "Architecture Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        80
+      ],
+      "parameters": {
+        "width": 980,
+        "height": 160,
+        "content": "## Firecrawl Autonomous Job Board Harvester & ATS Outreach\n**Author:** Muhammad Mubashar (pasha804)\nIntegrates Pasha Hunt career automation with Firecrawl structured /v1/extract for zero-maintenance ATS job harvesting."
+      }
+    },
+    {
+      "id": "bbde7c42-1518-51a3-9d65-ac5b5da895f8",
+      "name": "Schedule Trigger (Every 6h)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        200,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "859ff9eb-9710-5ff5-b8df-44af957c052d",
+      "name": "Firecrawl OSS (/v1/extract)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FIRECRAWL_API_URL || 'http://localhost:3002' }}/v1/extract",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.FIRECRAWL_API_KEY || 'fc-local-oss' }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"urls\": [\"https://boards.greenhouse.io/example\"], \"prompt\": \"Extract open Full-Stack and AI Engineer roles, location, salary, and application email.\"}",
+        "options": {
+          "timeout": 45000
+        }
+      }
+    },
+    {
+      "id": "de0c9e38-6162-5e4e-95dd-8e2a1d19a5b6",
+      "name": "AI Reasoning & Synthesis",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [
+        760,
+        300
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "Score role relevance against candidate ATS profile and draft a concise Google X-Y-Z cold outreach pitch.\n\nExtracted Firecrawl Payload:\n={{ JSON.stringify($json.data || $json) }}"
+      }
+    },
+    {
+      "id": "51582712-c629-5784-b7ab-9b95ff733e6d",
+      "name": "Create Gmail Outreach Draft",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        300
+      ],
+      "parameters": {
+        "resource": "draft",
+        "operation": "create",
+        "subject": "Application: Full-Stack AI Engineer",
+        "message": "={{ $json.text }}"
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger (Every 6h)": {
+      "main": [
+        [
+          {
+            "node": "Firecrawl OSS (/v1/extract)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Firecrawl OSS (/v1/extract)": {
+      "main": [
+        [
+          {
+            "node": "AI Reasoning & Synthesis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Reasoning & Synthesis": {
+      "main": [
+        [
+          {
+            "node": "Create Gmail Outreach Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "pasha-automation-suite"
+    },
+    {
+      "name": "firecrawl-oss"
+    },
+    {
+      "name": "flagship"
+    }
+  ]
+}

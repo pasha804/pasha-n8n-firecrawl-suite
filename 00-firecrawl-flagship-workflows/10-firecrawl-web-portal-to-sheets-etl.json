@@ -1,0 +1,146 @@
+{
+  "name": "Firecrawl Dynamic Portal Extractor to PostgreSQL & Sheets ETL",
+  "nodes": [
+    {
+      "id": "38058e98-8845-54ce-a977-6b0d66e948f9",
+      "name": "Architecture Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        80
+      ],
+      "parameters": {
+        "width": 980,
+        "height": 160,
+        "content": "## Firecrawl Dynamic Portal Extractor to PostgreSQL & Sheets ETL\n**Author:** Muhammad Mubashar (pasha804)\nZero-selector web ETL powered by Firecrawl /v1/extract into PostgreSQL for analytics dashboards."
+      }
+    },
+    {
+      "id": "19a11d59-f4cb-5a42-8d32-a7bee5852abd",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        300
+      ],
+      "parameters": {
+        "path": "10-firecrawl-web-portal-to-sheets-etl",
+        "httpMethod": "POST",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "13fbb857-4a87-510f-8186-f00978a1dac3",
+      "name": "Firecrawl OSS (/v1/extract)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FIRECRAWL_API_URL || 'http://localhost:3002' }}/v1/extract",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.FIRECRAWL_API_KEY || 'fc-local-oss' }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"urls\": [\"={{ $json.portal_url }}\"], \"prompt\": \"Extract structured catalog items: title, category, price, availability, and URL.\"}",
+        "options": {
+          "timeout": 45000
+        }
+      }
+    },
+    {
+      "id": "747cba08-cbe2-5ced-9ff3-6bdcdc3e83c0",
+      "name": "AI Reasoning & Synthesis",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [
+        760,
+        300
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "Validate extracted schema records, normalize currency fields, and output clean JSON array rows.\n\nExtracted Firecrawl Payload:\n={{ JSON.stringify($json.data || $json) }}"
+      }
+    },
+    {
+      "id": "84013315-2ce5-54b9-91fa-dea2a521cd91",
+      "name": "Insert Rows into PostgreSQL",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        300
+      ],
+      "parameters": {
+        "operation": "insert",
+        "table": "scraped_catalog"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Firecrawl OSS (/v1/extract)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Firecrawl OSS (/v1/extract)": {
+      "main": [
+        [
+          {
+            "node": "AI Reasoning & Synthesis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Reasoning & Synthesis": {
+      "main": [
+        [
+          {
+            "node": "Insert Rows into PostgreSQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "pasha-automation-suite"
+    },
+    {
+      "name": "firecrawl-oss"
+    },
+    {
+      "name": "flagship"
+    }
+  ]
+}

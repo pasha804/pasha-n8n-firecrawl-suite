@@ -1,0 +1,26 @@
+name: Validate n8n & Firecrawl Templates
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run upgrader unit tests
+        run: |
+          PYTHONPATH=scripts python -m unittest discover -s tests -v
+
+      - name: Validate all workflow JSON files and scan for leaked emails
+        run: |
+          python scripts/generate_catalog.py --verify-only
